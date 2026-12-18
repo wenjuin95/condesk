@@ -1,0 +1,206 @@
+
+/* ============================================================
+   MAIN WINDOW
+   ============================================================ */
+
+QWidget#Dashboard {
+    background-color: {{background}};
+}
+
+QMainWindow {
+    background-color: {{window}};
+}
+
+QWidget {
+    color: {{text}};
+    font-family: "Segoe UI";
+    font-size: 13px;
+}
+
+QWidget#qt_scrollarea_viewport {
+    background-color: {{window}};
+}
+
+
+/* ============================================================
+   HEADERS
+   ============================================================ */
+
+QLabel#PageTitle {
+    font-size: 25px;
+    font-weight: 700;
+    color: {{text_title}};
+}
+
+QLabel#Subtitle {
+    color: {{text_secondary}};
+    font-size: 13px;
+}
+
+QLabel#SectionTitle {
+    font-size: 17px;
+    font-weight: 650;
+    color: {{text_heading}};
+}
+
+
+/* ============================================================
+   SYSTEM STATUS
+   ============================================================ */
+
+QLabel#Status {
+    color: {{success}};
+    font-weight: 600;
+    padding: 8px 12px;
+    background-color: {{success_background}};
+    border-radius: 8px;
+}
+
+
+/* ============================================================
+   CARDS AND PANELS
+   ============================================================ */
+
+QFrame#MetricCard,
+QFrame#Panel {
+    background-color: {{card}};
+    border: 1px solid {{border}};
+    border-radius: 12px;
+}
+
+
+/* ============================================================
+   METRIC AND INFORMATION LABELS
+   ============================================================ */
+
+QLabel#MetricName,
+QLabel#InfoLabel {
+    color: {{text_secondary}};
+    font-size: 13px;
+    font-weight: 500;
+}
+
+QLabel#MetricValue {
+    color: {{text_primary}};
+    font-size: 27px;
+    font-weight: 700;
+}
+
+QLabel#PanelTitle {
+    color: {{text_primary}};
+    font-size: 16px;
+    font-weight: 650;
+}
+
+QLabel#PanelDescription {
+    color: {{text_secondary}};
+    font-size: 12px;
+}
+
+QLabel#InfoValue {
+    color: {{text}};
+    font-size: 17px;
+    font-weight: 600;
+}
+
+
+/* ============================================================
+   QUICK NOTES
+   ============================================================ */
+
+QTextEdit {
+    background-color: {{input}};
+    border: 1px solid {{border_light}};
+    border-radius: 8px;
+    padding: 10px;
+    color: {{text}};
+    selection-background-color: {{primary_selection}};
+}
+
+QTextEdit:focus {
+    border: 1px solid {{primary}};
+}
+
+
+/* ============================================================
+   LAUNCHER BUTTONS
+   ============================================================ */
+
+QPushButton#LauncherButton {
+    background-color: {{launcher_background}};
+    border: 1px solid {{border_accent}};
+    border-radius: 8px;
+    padding: 12px;
+    color: {{text}};
+    text-align: left;
+}
+
+QPushButton#LauncherButton:disabled {
+    color: {{text_muted}};
+    background-color: {{launcher_disabled}};
+    border-color: {{border_light}};
+}
+
+QLabel#LauncherLabel {
+    color: {{text_label}};
+    font-size: 12px;
+    font-weight: 500;
+}
+
+
+/* ============================================================
+   LAUNCHER ITEMS
+   ============================================================ */
+
+QToolButton#LauncherItem {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    color: #9aa3b2;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 20px 8px 10px 8px;
+}
+
+QToolButton#LauncherItem:hover {
+    color: #ffffff;
+}
+
+QToolButton#LauncherNavButton {
+    background-color: transparent;
+    border: 1px solid {{border}};
+    border-radius: 8px;
+    color: {{text_primary}};
+    font-size: 28px;
+    font-weight: 400;
+}
+
+QToolButton#LauncherNavButton:hover {
+    background-color: {{launcher_hover_background}};
+    border: 1px solid {{launcher_hover_border}};
+}
+
+QToolButton#LauncherNavButton:disabled {
+    color: {{text_muted}};
+    border: 1px solid transparent;
+}
+
+
+/* ============================================================
+   CUSTOM WINDOW CONTROLS
+   ============================================================ */
+
+QPushButton#CloseButton {
+    background-color: {{transparent}};
+    border: 1px solid {{transparent}};
+    border-radius: 8px;
+}
+
+QPushButton#CloseButton:hover {
+    background-color: {{danger}};
+    border: 1px solid {{danger}};
+}
+
+QPushButton#CloseButton:pressed {
+    background-color: {{danger_pressed}};
+}

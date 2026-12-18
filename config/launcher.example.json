@@ -1,0 +1,8 @@
+[
+    {
+        "name": "YouTube",
+        "icon": "youtube.png",
+        "type": "website",
+        "target": "https://www.youtube.com"
+    }
+]

@@ -1,20 +1,26 @@
-import webbrowser
-from pathlib import Path
+import time
+
+import psutil
+from PySide6.QtCore import QSize, Qt, QThread, QTimer
 from PySide6.QtGui import QIcon
-from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (
-    QMainWindow,
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
     QGridLayout,
-    QFrame,
+    QHBoxLayout,
     QLabel,
-    QTextEdit,
+    QMainWindow,
     QPushButton,
-    QToolButton,
-    QScrollArea,
+    QVBoxLayout,
+    QWidget,
 )
+
+from app.services.animations import fade_in
+from app.services.hardware_monitor import HardwareMonitorWorker
+from app.services.paths import get_app_dir, get_resource_dir
+from app.theme import COLORS
+from app.widgets.quick_launcher import QuickLauncher
+from app.widgets.quick_notes import QuickNotes
+from app.widgets.system_information import SystemInformation
+from app.widgets.system_monitor import SystemMonitor
 
 # ============================================================
 # MAIN WINDOW
@@ -28,14 +34,45 @@ class MainWindow(QMainWindow):
 
         # Configure the application window
         self.setWindowTitle("Windows Control Center")
-        self.resize(1280, 850)
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setMinimumSize(900, 650)
 
         # Build the dashboard interface
         self.setup_ui()
 
+        # Initialize system uptime display
+        self.update_system_uptime()
+
+        # Timer to refresh uptime every 60 seconds
+        self.uptime_timer = QTimer(self)
+        self.uptime_timer.timeout.connect(self.update_system_uptime)
+        self.uptime_timer.start(60000)
+
+        # Background hardware monitoring
+        self.hardware_thread = QThread(self)
+
+        self.hardware_worker = HardwareMonitorWorker()
+        self.hardware_worker.moveToThread(self.hardware_thread)
+
+        self.hardware_thread.started.connect(
+            self.hardware_worker.start
+        )
+
+        self.hardware_worker.temperatures_updated.connect(
+            self.update_hardware_temperatures
+        )
+
+        self.hardware_thread.finished.connect(
+            self.hardware_worker.deleteLater
+        )
+
+        self.hardware_thread.start()
+
         # Apply the dark theme and visual styling
         self.apply_styles()
+
+        # Fade in the dashboard when the application starts
+        fade_in(self, 700)
 
     def setup_ui(self):
         """
@@ -49,15 +86,6 @@ class MainWindow(QMainWindow):
         4. Quick Notes
         5. Quick Launcher
         """
-
-        # ----------------------------------------------------
-        # SECTION 1: MAIN SCROLL AREA
-        # Allows the dashboard to scroll when the window
-        # becomes smaller.
-        # ----------------------------------------------------
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
 
         dashboard = QWidget()
         dashboard.setObjectName("Dashboard")
@@ -76,18 +104,48 @@ class MainWindow(QMainWindow):
         title = QLabel("Windows Control Center")
         title.setObjectName("PageTitle")
 
-        subtitle = QLabel("Your system at a glance")
-        subtitle.setObjectName("Subtitle")
-
         title_area.addWidget(title)
-        title_area.addWidget(subtitle)
 
         status = QLabel("●  System Online")
         status.setObjectName("Status")
 
         header.addLayout(title_area)
         header.addStretch()
-        header.addWidget(status, alignment=Qt.AlignmentFlag.AlignVCenter)
+
+        # System status
+        header.addWidget(
+            status,
+            alignment=Qt.AlignmentFlag.AlignVCenter
+        )
+
+        # ----------------------------------------------------
+        # CUSTOM WINDOW CONTROLS
+        # Minimize and Close buttons
+        # ----------------------------------------------------
+
+        # Custom Close Button
+        base_dir = get_app_dir()
+        close_icon_path = base_dir / "assets" / "icons" / "close.png"
+
+        # Load close icon
+        close_icon = QIcon(str(close_icon_path))
+
+        self.close_button = QPushButton()
+        self.close_button.setObjectName("CloseButton")
+        self.close_button.setFixedSize(34, 34)
+        self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_button.setToolTip("Close application")
+
+        if close_icon_path.exists():
+            close_icon = QIcon(str(close_icon_path))
+            self.close_button.setIcon(close_icon)
+            self.close_button.setIconSize(QSize(20, 20))
+        else:
+            print(f"Close icon not found: {close_icon_path}")
+
+        self.close_button.clicked.connect(self.close)
+
+        header.addWidget(self.close_button)
 
         layout.addLayout(header)
 
@@ -98,21 +156,8 @@ class MainWindow(QMainWindow):
         # ----------------------------------------------------
         layout.addWidget(self.section_title("System Monitoring"))
 
-        metrics = QGridLayout()
-        metrics.setSpacing(14)
-
-        metric_data = [
-            ("CPU Usage", "--%", "Processor usage"),
-            ("Memory", "--%", "RAM usage"),
-            ("Disk", "--%", "Storage usage"),
-            ("Network", "--", "Network activity"),
-        ]
-
-        for index, (name, value, description) in enumerate(metric_data):
-            card = self.create_metric_card(name, value, description)
-            metrics.addWidget(card, 0, index)
-
-        layout.addLayout(metrics)
+        self.system_monitor = SystemMonitor()
+        layout.addWidget(self.system_monitor)
 
         # ----------------------------------------------------
         # SECTION 4: SYSTEM INFORMATION
@@ -121,33 +166,8 @@ class MainWindow(QMainWindow):
         # ----------------------------------------------------
         layout.addWidget(self.section_title("System Information"))
 
-        info_card = self.create_panel("Hardware & Performance")
-
-        info_grid = QGridLayout()
-        info_grid.setSpacing(16)
-
-        info_items = [
-            ("CPU Temperature", "-- °C"),
-            ("GPU Temperature", "-- °C"),
-            ("System Uptime", "--"),
-        ]
-
-        for index, (name, value) in enumerate(info_items):
-            item_layout = QVBoxLayout()
-
-            name_label = QLabel(name)
-            name_label.setObjectName("InfoLabel")
-
-            value_label = QLabel(value)
-            value_label.setObjectName("InfoValue")
-
-            item_layout.addWidget(name_label)
-            item_layout.addWidget(value_label)
-
-            info_grid.addLayout(item_layout, 0, index)
-
-        info_card.layout().addLayout(info_grid)
-        layout.addWidget(info_card)
+        self.system_information = SystemInformation()
+        layout.addWidget(self.system_information)
 
         # ----------------------------------------------------
         # SECTION 5 & 6: QUICK NOTES AND QUICK LAUNCHER
@@ -161,95 +181,21 @@ class MainWindow(QMainWindow):
         # Provides a text area for personal notes.
         # Saving notes will be implemented later.
         # ----------------------------------------------------
-        notes_card = self.create_panel("Quick Notes")
-
-        notes_description = QLabel(
-            "Keep useful information and reminders here."
-        )
-        notes_description.setObjectName("PanelDescription")
-
-        self.notes_input = QTextEdit()
-        self.notes_input.setPlaceholderText("Write your notes here...")
-        self.notes_input.setMinimumHeight(190)
-
-        notes_layout = notes_card.layout()
-        notes_layout.addWidget(notes_description)
-        notes_layout.addWidget(self.notes_input)
+        self.quick_notes = QuickNotes()
 
         # ----------------------------------------------------
         # SECTION 6: QUICK LAUNCHER
         # Displays shortcuts for websites and applications.
         # Launch functionality will be implemented later.
         # ----------------------------------------------------
-        launcher_card = self.create_panel("Quick Launcher")
-
-        launcher_description = QLabel(
-            "Your favorite websites and applications."
-        )
-        launcher_description.setObjectName("PanelDescription")
-
-        launcher_layout = launcher_card.layout()
-        launcher_layout.addWidget(launcher_description)
-
-        launcher_grid = QGridLayout()
-        launcher_grid.setSpacing(16)
-
-        launcher_items = [
-            ("Chrome", "chrome.png", None),
-            ("YouTube", "youtube.png", "https://www.youtube.com"),
-            ("ChatGPT", "openai.png", "https://chat.openai.com"),
-            ("GitHub", "github.png", "https://www.github.com"),
-            ("Terminal", "terminal.png", None),
-            ("Applications", "application.png", None),
-        ]
-
-        # Get the project's root directory
-        base_dir = Path(__file__).resolve().parent.parent
-        icon_dir = base_dir / "assets" / "icons"
-
-        for index, (name, icon_file, url) in enumerate(launcher_items):
-
-            # Create launcher button
-            item = QToolButton()
-            item.setObjectName("LauncherItem")
-            item.setCursor(Qt.CursorShape.PointingHandCursor)
-
-            # Load custom icon
-            icon_path = icon_dir / icon_file
-
-            if icon_path.exists():
-                item.setIcon(QIcon(str(icon_path)))
-            else:
-                print(f"Icon not found: {icon_path}")
-
-            # Configure icon and text position
-            item.setIconSize(QSize(40, 40))
-            item.setText(name)
-            item.setToolButtonStyle(
-                Qt.ToolButtonStyle.ToolButtonTextUnderIcon
-            )
-
-            # Set button size
-            item.setFixedSize(85, 85)
-
-            # Connect website shortcuts
-            if url:
-                item.clicked.connect(
-                    lambda checked=False, link=url: webbrowser.open(link)
-                )
-
-            launcher_grid.addWidget(
-                item,
-                index // 3,
-                index % 3,
-            )
-
-        launcher_layout.addLayout(launcher_grid)
-        launcher_layout.addStretch()
+        self.quick_launcher = QuickLauncher()
 
         # Add both panels to the dashboard
-        content_grid.addWidget(notes_card, 0, 0)
-        content_grid.addWidget(launcher_card, 0, 1)
+        content_grid.addWidget(self.quick_notes, 0, 0)
+        content_grid.addWidget(self.quick_launcher, 0, 1, alignment=Qt.AlignmentFlag.AlignTop)
+
+        content_grid.setColumnStretch(0, 3)
+        content_grid.setColumnStretch(1, 2)
 
         layout.addLayout(content_grid)
 
@@ -260,10 +206,47 @@ class MainWindow(QMainWindow):
         # ----------------------------------------------------
         layout.addStretch()
 
-        # Attach dashboard content to the scroll area
-        scroll.setWidget(dashboard)
-        # Set the scroll area as the main window's content
-        self.setCentralWidget(scroll)
+        # Set dashboard directly as the main window's content
+        self.setCentralWidget(dashboard)
+
+    def update_system_uptime(self):
+        """
+        Calculate and display how long Windows
+        has been running since its last boot.
+        """
+
+        uptime_seconds = int(time.time() - psutil.boot_time())
+
+        days, remainder = divmod(uptime_seconds, 86400)
+        hours, remainder = divmod(remainder, 3600)
+        minutes, _ = divmod(remainder, 60)
+
+        self.system_information.set_uptime(
+            f"{days}d {hours}h {minutes}m"
+        )
+
+    def update_hardware_temperatures(self, temperatures):
+        """ Update the CPU and GPU temperature displays in the System Information card.
+        Parameters:
+        temperatures = Dictionary containing 'cpu' and 'gpu' temperature values.
+        """
+        self.system_information.set_temperatures(temperatures)
+
+
+    def closeEvent(self, event):
+        """
+        Ensure that any unsaved notes are saved before closing the application.
+        """
+
+        # Save pending Quick Notes changes.
+        self.quick_notes.save_pending()
+
+        # Stop background hardware monitoring.
+        if self.hardware_thread.isRunning():
+            self.hardware_thread.quit()
+            self.hardware_thread.wait()
+
+        event.accept()
 
     def section_title(self, text):
         """
@@ -279,220 +262,23 @@ class MainWindow(QMainWindow):
         label.setObjectName("SectionTitle")
         return label
 
-    def create_metric_card(self, name, value, description):
-        """
-        METRIC CARD CREATOR
-
-        Creates one system monitoring card.
-
-        Parameters:
-        name        = Card title (CPU Usage, Memory, etc.)
-        value       = Main displayed value (--%, --)
-        description = Small explanatory text
-        """
-        card = QFrame()
-        card.setObjectName("MetricCard")
-
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 16, 18, 16)
-        layout.setSpacing(8)
-
-        name_label = QLabel(name)
-        name_label.setObjectName("MetricName")
-
-        value_label = QLabel(value)
-        value_label.setObjectName("MetricValue")
-
-        description_label = QLabel(description)
-        description_label.setObjectName("PanelDescription")
-
-        layout.addWidget(name_label)
-        layout.addWidget(value_label)
-        layout.addWidget(description_label)
-
-        return card
-
-    def create_panel(self, title):
-        """
-        PANEL CREATOR
-
-        Creates a reusable container for dashboard widgets.
-
-        Examples:
-        Quick Notes
-        Quick Launcher
-        Hardware & Performance
-        """
-        panel = QFrame()
-        panel.setObjectName("Panel")
-
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(20, 18, 20, 20)
-        layout.setSpacing(12)
-
-        title_label = QLabel(title)
-        title_label.setObjectName("PanelTitle")
-
-        layout.addWidget(title_label)
-
-        return panel
-
     def apply_styles(self):
-        """
-        THEME AND STYLING
+        """Load and apply the application stylesheet."""
 
-        Controls the visual appearance of the application.
+        stylesheet_path = get_resource_dir() / "app" / "styles.qss"
 
-        Includes:
-        - Dark background
-        - Text colours
-        - Card backgrounds
-        - Borders and rounded corners
-        - Input field styling
-        - Launcher icon labels
-        """
-        self.setStyleSheet("""
-            QWidget#Dashboard {
-                background-color: #0b0f19;
-            }
+        try:
+            with open(stylesheet_path, "r", encoding="utf-8") as file:
+                stylesheet = file.read()
 
-            QScrollArea,
-            QScrollArea > QWidget > QWidget {
-                background-color: #0b0f19;
-                border: none;
-            }
+            # Replace theme placeholders with actual colours
+            for name, value in COLORS.items():
+                stylesheet = stylesheet.replace(
+                    f"{{{{{name}}}}}",
+                    value
+                )
 
-            QMainWindow {
-                background-color: #0f1117;
-            }
+            self.setStyleSheet(stylesheet)
 
-            QWidget {
-                color: #e5e7eb;
-                font-family: "Segoe UI";
-                font-size: 13px;
-            }
-
-            QScrollArea {
-                background-color: #0f1117;
-                border: none;
-            }
-
-            QWidget#qt_scrollarea_viewport {
-                background-color: #0f1117;
-            }
-
-            QLabel#PageTitle {
-                font-size: 25px;
-                font-weight: 700;
-                color: #e2e8f0;
-            }
-
-            QLabel#Subtitle {
-                color: #9ca3af;
-                font-size: 13px;
-            }
-
-            QLabel#Status {
-                color: #4ade80;
-                font-weight: 600;
-                padding: 8px 12px;
-                background-color: #14251c;
-                border-radius: 8px;
-            }
-
-            QLabel#SectionTitle {
-                font-size: 17px;
-                font-weight: 650;
-                color: #f3f4f6;
-            }
-
-            QFrame#MetricCard,
-            QFrame#Panel {
-                background-color: #191d27;
-                border: 1px solid #292f3d;
-                border-radius: 12px;
-            }
-
-            QLabel#MetricName,
-            QLabel#InfoLabel {
-                color: #9ca3af;
-                font-size: 13px;
-                font-weight: 500;
-            }
-
-            QLabel#MetricValue {
-                color: #f9fafb;
-                font-size: 27px;
-                font-weight: 700;
-            }
-
-            QLabel#PanelTitle {
-                color: #f9fafb;
-                font-size: 16px;
-                font-weight: 650;
-            }
-
-            QLabel#PanelDescription {
-                color: #9ca3af;
-                font-size: 12px;
-            }
-
-            QLabel#InfoValue {
-                color: #e5e7eb;
-                font-size: 17px;
-                font-weight: 600;
-            }
-
-            QTextEdit {
-                background-color: #11151e;
-                border: 1px solid #303747;
-                border-radius: 8px;
-                padding: 10px;
-                color: #e5e7eb;
-                selection-background-color: #365dba;
-            }
-
-            QTextEdit:focus {
-                border: 1px solid #5279d8;
-            }
-
-            QPushButton#LauncherButton {
-                background-color: #242b39;
-                border: 1px solid #343e50;
-                border-radius: 8px;
-                padding: 12px;
-                color: #e5e7eb;
-                text-align: left;
-            }
-
-            QPushButton#LauncherButton:disabled {
-                color: #8b93a3;
-                background-color: #202532;
-                border-color: #303747;
-            }
-
-            QLabel#LauncherLabel {
-                color: #cbd5e1;
-                font-size: 12px;
-                font-weight: 500;
-            }
-
-            QToolButton#LauncherItem {
-                background-color: transparent;
-                border: 1px solid transparent;
-                border-radius: 10px;
-                color: #cbd5e1;
-                font-size: 12px;
-                font-weight: 500;
-                padding: 6px;
-            }
-
-            QToolButton#LauncherItem:hover {
-                background-color: #242b39;
-                border: 1px solid #3b4a63;
-            }
-
-            QToolButton#LauncherItem:pressed {
-                background-color: #303b50;
-            }
-        """)
+        except FileNotFoundError:
+            print(f"Stylesheet not found: {stylesheet_path}")
