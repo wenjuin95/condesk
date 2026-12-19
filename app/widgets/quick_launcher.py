@@ -14,9 +14,11 @@ from PySide6.QtCore import (
     QPropertyAnimation,
     QSize,
     Qt,
+    QTimer,
 )
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -29,6 +31,8 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QStackedWidget,
     QToolButton,
     QVBoxLayout,
@@ -44,7 +48,6 @@ from app.theme import COLORS
 # Provides smooth hover highlight animation.
 # ============================================================
 class AnimatedLauncherButton(QToolButton):
-
     def __init__(self):
         super().__init__()
 
@@ -58,9 +61,7 @@ class AnimatedLauncherButton(QToolButton):
         )
 
         self.hover_animation.setDuration(180)
-        self.hover_animation.setEasingCurve(
-            QEasingCurve.Type.OutCubic
-        )
+        self.hover_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
 
     # --------------------------------------------------------
     # ANIMATION PROPERTY
@@ -81,9 +82,7 @@ class AnimatedLauncherButton(QToolButton):
     def start_hover_animation(self, value):
         self.hover_animation.stop()
 
-        self.hover_animation.setStartValue(
-            self._hover_progress
-        )
+        self.hover_animation.setStartValue(self._hover_progress)
 
         self.hover_animation.setEndValue(value)
         self.hover_animation.start()
@@ -164,29 +163,26 @@ class AnimatedLauncherButton(QToolButton):
         end_color = QColor(end)
 
         return QColor(
-            round(start_color.red() + (
-                end_color.red() - start_color.red()
-            ) * progress),
-
-            round(start_color.green() + (
-                end_color.green() - start_color.green()
-            ) * progress),
-
-            round(start_color.blue() + (
-                end_color.blue() - start_color.blue()
-            ) * progress),
-
-            round(start_color.alpha() + (
-                end_color.alpha() - start_color.alpha()
-            ) * progress),
+            round(start_color.red() + (end_color.red() - start_color.red()) * progress),
+            round(
+                start_color.green()
+                + (end_color.green() - start_color.green()) * progress
+            ),
+            round(
+                start_color.blue() + (end_color.blue() - start_color.blue()) * progress
+            ),
+            round(
+                start_color.alpha()
+                + (end_color.alpha() - start_color.alpha()) * progress
+            ),
         )
+
 
 # ============================================================
 # ADD SHORTCUT DIALOG
 # Collects information for a new launcher shortcut.
 # ============================================================
 class AddShortcutDialog(QDialog):
-
     def __init__(self, parent=None):
         super().__init__(parent)
 
@@ -212,18 +208,18 @@ class AddShortcutDialog(QDialog):
 
         # Shortcut type
         self.type_input = QComboBox()
-        self.type_input.addItems([
-            "Application",
-            "Website",
-        ])
+        self.type_input.addItems(
+            [
+                "Application",
+                "Website",
+            ]
+        )
 
         form_layout.addRow("Type:", self.type_input)
 
         # Application path or website URL
         self.target_input = QLineEdit()
-        self.target_input.setPlaceholderText(
-            "Application path or website URL"
-        )
+        self.target_input.setPlaceholderText("Application path or website URL")
 
         form_layout.addRow("Target:", self.target_input)
 
@@ -270,9 +266,7 @@ class AddShortcutDialog(QDialog):
 
         if file_path:
             self.icon_path = file_path
-            self.icon_input.setText(
-                Path(file_path).name
-            )
+            self.icon_input.setText(Path(file_path).name)
 
     # --------------------------------------------------------
     # GET SHORTCUT INFORMATION
@@ -283,24 +277,17 @@ class AddShortcutDialog(QDialog):
         return {
             "name": self.name_input.text().strip(),
             "type": (
-                "app"
-                if self.type_input.currentText() == "Application"
-                else "website"
+                "app" if self.type_input.currentText() == "Application" else "website"
             ),
             "target": self.target_input.text().strip(),
-
             # Use the default icon when no icon is selected
             "icon_path": (
                 self.icon_path
                 if self.icon_path
-                else str(
-                    get_app_dir()
-                    / "assets"
-                    / "icons"
-                    / "default.png"
-                )
+                else str(get_app_dir() / "assets" / "icons" / "default.png")
             ),
         }
+
 
 # ============================================================
 # LAUNCHER ITEM WIDGET
@@ -319,48 +306,15 @@ class LauncherItemWidget(QWidget):
         # Shortcut button
         self.launcher_button = AnimatedLauncherButton()
         self.launcher_button.setObjectName("LauncherItem")
-        self.launcher_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
+        self.launcher_button.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self.layout.addWidget(self.launcher_button)
-
-        # Delete button
-        self.delete_button = QToolButton(self)
-        self.delete_button.setText("×")
-        self.delete_button.setObjectName("LauncherDeleteButton")
-        self.delete_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
-        self.delete_button.setFixedSize(25, 25)
-
-        # Position delete button at the top-right corner
-        self.delete_button.move(100, 5)
-
-        # Hide until the user hovers over the shortcut
-        self.delete_button.hide()
-
-    def enterEvent(self, event):
-        self.delete_button.show()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):
-        self.delete_button.hide()
-        super().leaveEvent(event)
-
-    def resizeEvent(self, event):
-        self.delete_button.move(
-            self.width() - 30,
-            5,
-        )
-        super().resizeEvent(event)
 
 # ============================================================
 # QUICK LAUNCHER
 # Displays shortcuts for websites and applications.
 # ============================================================
 class QuickLauncher(QWidget):
-
     def __init__(self):
         super().__init__()
 
@@ -371,6 +325,9 @@ class QuickLauncher(QWidget):
         self.swipe_active = False
         # Keep a reference to the page transition animation
         self.page_animation = None
+
+        self.columns = 5
+        self.rows_per_page = 1
 
         self.setup_ui()
 
@@ -394,7 +351,6 @@ class QuickLauncher(QWidget):
 
             # Create personal configuration on first launch
             if not config_path.exists():
-
                 if not example_path.is_file():
                     print("Launcher example configuration not found.")
                     return []
@@ -444,7 +400,6 @@ class QuickLauncher(QWidget):
 
         # Validate website URL
         if item_type == "website":
-
             parsed_url = urlparse(target)
 
             if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
@@ -453,7 +408,6 @@ class QuickLauncher(QWidget):
 
         # Validate application path or command
         elif item_type == "app":
-
             # Direct commands such as wt.exe are allowed
             if not Path(target).is_file() and not (
                 len(Path(target).parts) == 1 and target.lower().endswith(".exe")
@@ -466,6 +420,28 @@ class QuickLauncher(QWidget):
             return False
 
         return True
+
+    def resizeEvent(self, event):
+        """Recalculate the number of launcher rows when resized."""
+
+        super().resizeEvent(event)
+
+        # Wait until Qt has updated the page stack dimensions.
+        QTimer.singleShot(0, self.refresh_grid_for_size)
+
+    def refresh_grid_for_size(self):
+        """Rebuild pages only when the available height changes capacity."""
+
+        if not hasattr(self, "page_stack"):
+            return
+
+        # Each row needs approximately 105 pixels of height.
+        available_height = self.page_stack.height()
+        new_rows = max(1, available_height // 105)
+
+        if new_rows != self.rows_per_page:
+            self.rows_per_page = new_rows
+            self.build_launcher_pages()
 
     # --------------------------------------------------------
     # BUILD QUICK LAUNCHER UI
@@ -488,21 +464,27 @@ class QuickLauncher(QWidget):
         # ----------------------------------------------------
         header_layout = QHBoxLayout()
 
-        title = QLabel("Quick Launcher")
-        title.setObjectName("PanelTitle")
+        base_dir = get_app_dir()
+        trach_icon_path = base_dir / "assets" / "icons" / "trash.png"
 
-        self.add_shortcut_button = QPushButton("+ Add Shortcut")
+        self.delete_shortcut_button = QPushButton("Delete Widget")
+        if trach_icon_path.exists():
+            trash_icon = QIcon(str(trach_icon_path))
+            self.delete_shortcut_button.setIcon(trash_icon)
+            self.delete_shortcut_button.setIconSize(QSize(15, 15))
+        else:
+            print(f"Trash icon not found: {trach_icon_path}")
+        self.delete_shortcut_button.setObjectName("AddShortcutButton")
+        self.delete_shortcut_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.delete_shortcut_button.clicked.connect(self.select_shortcut_to_delete)
+
+        self.add_shortcut_button = QPushButton("+ Add Widget")
         self.add_shortcut_button.setObjectName("AddShortcutButton")
-        self.add_shortcut_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
+        self.add_shortcut_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_shortcut_button.clicked.connect(self.add_shortcut)
 
-        self.add_shortcut_button.clicked.connect(
-            self.add_shortcut
-        )
-
-        header_layout.addWidget(title)
         header_layout.addStretch()
+        header_layout.addWidget(self.delete_shortcut_button)
         header_layout.addWidget(self.add_shortcut_button)
 
         card_layout.addLayout(header_layout)
@@ -521,25 +503,17 @@ class QuickLauncher(QWidget):
         self.previous_button = QToolButton()
         self.previous_button.setText("‹")
         self.previous_button.setObjectName("LauncherNavButton")
-        self.previous_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
+        self.previous_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.previous_button.setFixedSize(36, 60)
-        self.previous_button.clicked.connect(
-            lambda: self.change_page(-1)
-        )
+        self.previous_button.clicked.connect(lambda: self.change_page(-1))
 
         # Next page button
         self.next_button = QToolButton()
         self.next_button.setText("›")
         self.next_button.setObjectName("LauncherNavButton")
-        self.next_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
+        self.next_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.next_button.setFixedSize(36, 60)
-        self.next_button.clicked.connect(
-            lambda: self.change_page(1)
-        )
+        self.next_button.clicked.connect(lambda: self.change_page(1))
 
         # Listen for mouse-wheel scrolling over the page area
         self.page_stack.installEventFilter(self)
@@ -551,18 +525,14 @@ class QuickLauncher(QWidget):
         card_layout.addLayout(navigation_layout)
 
         # Page indicator
-        self.page_indicator = QLabel(
-            f"1 / {self.page_stack.count()}"
-        )
+        self.page_indicator = QLabel(f"1 / {self.page_stack.count()}")
 
-        self.page_indicator.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
+        self.page_indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         card_layout.addWidget(self.page_indicator)
         self.update_navigation_buttons()
 
-        main_layout.addWidget(card)
+        main_layout.addWidget(card, 1)
 
     # --------------------------------------------------------
     # DETECT MOUSE SWIPES
@@ -575,7 +545,6 @@ class QuickLauncher(QWidget):
         # Scroll up = previous page.
         # ----------------------------------------------------
         if event.type() == QEvent.Type.Wheel:
-
             wheel_direction = event.angleDelta().y()
 
             if wheel_direction < 0:
@@ -589,9 +558,7 @@ class QuickLauncher(QWidget):
 
         # Detect left mouse button press
         if event.type() == QEvent.Type.MouseButtonPress:
-
             if event.button() == Qt.MouseButton.LeftButton:
-
                 self.drag_start_x = event.globalPosition().x()
                 self.swipe_active = False
 
@@ -601,7 +568,6 @@ class QuickLauncher(QWidget):
             and self.drag_start_x is not None
             and event.buttons() & Qt.MouseButton.LeftButton
         ):
-
             current_x = event.globalPosition().x()
             distance = current_x - self.drag_start_x
 
@@ -619,14 +585,9 @@ class QuickLauncher(QWidget):
             and event.button() == Qt.MouseButton.LeftButton
             and self.drag_start_x is not None
         ):
-
-            distance = (
-                event.globalPosition().x()
-                - self.drag_start_x
-            )
+            distance = event.globalPosition().x() - self.drag_start_x
 
             if self.swipe_active:
-
                 # Drag left: next page
                 if distance < -60:
                     self.change_page(1)
@@ -645,7 +606,6 @@ class QuickLauncher(QWidget):
 
         return super().eventFilter(watched, event)
 
-
     # --------------------------------------------------------
     # BUILD / REBUILD LAUNCHER PAGES
     # Creates launcher buttons and distributes them into pages.
@@ -657,9 +617,7 @@ class QuickLauncher(QWidget):
         launcher_items = self.load_launcher_config()
 
         valid_items = [
-            launcher
-            for launcher in launcher_items
-            if self.validate_launcher(launcher)
+            launcher for launcher in launcher_items if self.validate_launcher(launcher)
         ]
 
         # Locate custom icon directory
@@ -669,6 +627,11 @@ class QuickLauncher(QWidget):
         # Create the page container only once
         if not hasattr(self, "page_stack"):
             self.page_stack = QStackedWidget()
+            self.page_stack.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Expanding,
+            )
+            self.page_stack.setMinimumHeight(120)
 
         # Remove old pages when rebuilding
         while self.page_stack.count() > 0:
@@ -676,8 +639,8 @@ class QuickLauncher(QWidget):
             self.page_stack.removeWidget(old_page)
             old_page.deleteLater()
 
-        # Each page holds a maximum of 10 shortcuts
-        items_per_page = 10
+        # Five columns, with rows determined by available height.
+        items_per_page = self.columns * self.rows_per_page
 
         page_count = max(
             1,
@@ -686,18 +649,20 @@ class QuickLauncher(QWidget):
 
         # Create launcher pages
         for page_number in range(page_count):
-
             page = QWidget()
             page.installEventFilter(self)
 
             launcher_grid = QGridLayout(page)
             launcher_grid.setHorizontalSpacing(5)
             launcher_grid.setVerticalSpacing(5)
-            launcher_grid.setAlignment(Qt.AlignmentFlag.AlignTop)
 
             # Distribute width across five columns
-            for column in range(5):
+            for column in range(self.columns):
                 launcher_grid.setColumnStretch(column, 1)
+
+            # allow each row to expend into the available height
+            for row in range(self.rows_per_page):
+                launcher_grid.setRowStretch(row, 1)
 
             # Get shortcuts belonging to this page
             start_index = page_number * items_per_page
@@ -706,18 +671,14 @@ class QuickLauncher(QWidget):
             page_items = valid_items[start_index:end_index]
 
             for index, launcher in enumerate(page_items):
-
                 name = launcher["name"]
                 icon_file = launcher["icon"]
 
                 # Create shortcut container
                 item_widget = LauncherItemWidget(launcher)
-                item_widget.setFixedSize(130, 130)
-
-                # Connect delete button to deletion handler
-                item_widget.delete_button.clicked.connect(
-                    lambda checked=False, config=launcher:
-                    self.delete_shortcut(config)
+                item_widget.setSizePolicy(
+                    QSizePolicy.Policy.Expanding,
+                    QSizePolicy.Policy.Expanding,
                 )
 
                 # Configure shortcut button
@@ -727,26 +688,26 @@ class QuickLauncher(QWidget):
                 icon_path = icon_dir / icon_file
 
                 item.setIcon(QIcon(str(icon_path)))
-                item.setIconSize(QSize(50, 50))
+                item.setIconSize(QSize(42, 42))
                 item.setText(name)
 
-                item.setToolButtonStyle(
-                    Qt.ToolButtonStyle.ToolButtonTextUnderIcon
-                )
+                item.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
 
-                item.setFixedSize(130, 130)
+                item.setSizePolicy(
+                    QSizePolicy.Policy.Expanding,
+                    QSizePolicy.Policy.Expanding,
+                )
 
                 # Connect shortcut to generic launch function
                 item.clicked.connect(
-                    lambda checked=False, config=launcher:
-                    self.launch_item(config)
+                    lambda checked=False, config=launcher: self.launch_item(config)
                 )
 
                 # Add shortcut container to grid
                 launcher_grid.addWidget(
                     item_widget,
-                    index // 5,
-                    index % 5,
+                    index // self.columns,
+                    index % self.columns,
                 )
 
             self.page_stack.addWidget(page)
@@ -756,9 +717,7 @@ class QuickLauncher(QWidget):
 
         # Update page indicator if it already exists
         if hasattr(self, "page_indicator"):
-            self.page_indicator.setText(
-                f"1 / {self.page_stack.count()}"
-            )
+            self.page_indicator.setText(f"1 / {self.page_stack.count()}")
 
         # Update navigation button states if they exist
         if hasattr(self, "previous_button"):
@@ -774,8 +733,7 @@ class QuickLauncher(QWidget):
         # Prevent another swipe while animation is running
         if (
             self.page_animation is not None
-            and self.page_animation.state()
-            == QParallelAnimationGroup.State.Running
+            and self.page_animation.state() == QParallelAnimationGroup.State.Running
         ):
             return
 
@@ -796,9 +754,7 @@ class QuickLauncher(QWidget):
 
         if width <= 0:
             self.page_stack.setCurrentIndex(new_page)
-            self.page_indicator.setText(
-                f"{new_page + 1} / {total_pages}"
-            )
+            self.page_indicator.setText(f"{new_page + 1} / {total_pages}")
             return
 
         # Determine slide direction
@@ -810,9 +766,7 @@ class QuickLauncher(QWidget):
             end_x = width
 
         # Show the incoming page
-        new_widget.setGeometry(
-            0, 0, width, self.page_stack.height()
-        )
+        new_widget.setGeometry(0, 0, width, self.page_stack.height())
         new_widget.show()
         new_widget.raise_()
 
@@ -827,9 +781,7 @@ class QuickLauncher(QWidget):
         old_animation.setDuration(300)
         old_animation.setStartValue(QPoint(0, 0))
         old_animation.setEndValue(QPoint(end_x, 0))
-        old_animation.setEasingCurve(
-            QEasingCurve.Type.OutCubic
-        )
+        old_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
 
         # Animate incoming page
         new_animation = QPropertyAnimation(
@@ -839,9 +791,7 @@ class QuickLauncher(QWidget):
         new_animation.setDuration(300)
         new_animation.setStartValue(QPoint(start_x, 0))
         new_animation.setEndValue(QPoint(0, 0))
-        new_animation.setEasingCurve(
-            QEasingCurve.Type.OutCubic
-        )
+        new_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
 
         self.page_animation.addAnimation(old_animation)
         self.page_animation.addAnimation(new_animation)
@@ -853,9 +803,7 @@ class QuickLauncher(QWidget):
 
         self.page_animation.start()
 
-        self.page_indicator.setText(
-            f"{new_page + 1} / {total_pages}"
-        )
+        self.page_indicator.setText(f"{new_page + 1} / {total_pages}")
 
     # --------------------------------------------------------
     # FINISH PAGE TRANSITION
@@ -953,13 +901,9 @@ class QuickLauncher(QWidget):
 
         # Validate website URL
         if item_type == "website":
-
             parsed_url = urlparse(target)
 
-            if (
-                parsed_url.scheme not in ("http", "https")
-                or not parsed_url.netloc
-            ):
+            if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
                 QMessageBox.warning(
                     self,
                     "Invalid URL",
@@ -971,10 +915,7 @@ class QuickLauncher(QWidget):
         elif (
             item_type == "app"
             and not Path(target).is_file()
-            and not (
-                len(Path(target).parts) == 1
-                and target.lower().endswith(".exe")
-            )
+            and not (len(Path(target).parts) == 1 and target.lower().endswith(".exe"))
         ):
             QMessageBox.warning(
                 self,
@@ -1004,8 +945,7 @@ class QuickLauncher(QWidget):
             # Avoid overwriting an existing icon
             if destination.exists():
                 destination = icon_dir / (
-                    f"{selected_icon.stem}_custom"
-                    f"{selected_icon.suffix}"
+                    f"{selected_icon.stem}_custom{selected_icon.suffix}"
                 )
 
             try:
@@ -1030,7 +970,6 @@ class QuickLauncher(QWidget):
 
         # Save configuration
         if self.save_launcher_config(launcher):
-
             # Rebuild launcher pages to display the new shortcut
             self.build_launcher_pages()
 
@@ -1038,6 +977,181 @@ class QuickLauncher(QWidget):
                 self,
                 "Shortcut Added",
                 f"{name} was successfully saved!",
+            )
+
+    # --------------------------------------------------------
+    # SELECT SHORTCUTS TO DELETE
+    # Allows multiple shortcuts to be selected using checkboxes.
+    # --------------------------------------------------------
+    def select_shortcut_to_delete(self):
+
+        launcher_items = self.load_launcher_config()
+
+        if not launcher_items:
+            QMessageBox.information(
+                self,
+                "No Shortcuts",
+                "There are no shortcuts available to delete.",
+            )
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Delete Shortcuts")
+        dialog.resize(440, 500)
+
+        main_layout = QVBoxLayout(dialog)
+        main_layout.setSpacing(12)
+
+        instruction = QLabel("Select the shortcuts you want to delete:")
+        main_layout.addWidget(instruction)
+
+        # Select all checkbox
+        select_all = QCheckBox("Select All")
+        main_layout.addWidget(select_all)
+
+        # Scrollable shortcut list
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+
+        list_widget = QWidget()
+        list_layout = QVBoxLayout(list_widget)
+        list_layout.setSpacing(8)
+
+        # Keep each checkbox paired with its original JSON index.
+        shortcut_checkboxes = []
+
+        base_dir = get_app_dir()
+        icon_dir = base_dir / "assets" / "icons"
+
+        for index, launcher in enumerate(launcher_items):
+
+            name = launcher.get("name", "Unknown")
+            icon_file = launcher.get("icon", "")
+            target = launcher.get("target", "")
+
+            checkbox = QCheckBox(name)
+
+            # Display shortcut icon when available.
+            icon_path = icon_dir / icon_file
+
+            if icon_path.is_file():
+                checkbox.setIcon(QIcon(str(icon_path)))
+                checkbox.setIconSize(QSize(24, 24))
+
+            # Show additional shortcut information on hover.
+            checkbox.setToolTip(
+                f"Type: {launcher.get('type', 'Unknown')}\n"
+                f"Target: {target}"
+            )
+
+            list_layout.addWidget(checkbox)
+
+            shortcut_checkboxes.append((index, checkbox))
+
+        list_layout.addStretch()
+
+        scroll_area.setWidget(list_widget)
+        main_layout.addWidget(scroll_area, 1)
+
+        # Select or deselect all shortcuts.
+        def toggle_select_all(checked):
+
+            for index, checkbox in shortcut_checkboxes:
+                checkbox.setChecked(checked)
+
+        select_all.toggled.connect(toggle_select_all)
+
+        # Delete and cancel buttons
+        button_layout = QHBoxLayout()
+
+        delete_button = QPushButton("Delete Selected")
+        cancel_button = QPushButton("Cancel")
+
+        delete_button.clicked.connect(dialog.accept)
+        cancel_button.clicked.connect(dialog.reject)
+
+        button_layout.addWidget(delete_button)
+        button_layout.addWidget(cancel_button)
+
+        main_layout.addLayout(button_layout)
+
+        # Wait for user selection.
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        # Collect selected original JSON indexes.
+        selected_indexes = [
+            index
+            for index, checkbox in shortcut_checkboxes
+            if checkbox.isChecked()
+        ]
+
+        if not selected_indexes:
+            QMessageBox.information(
+                self,
+                "No Selection",
+                "Please select at least one shortcut.",
+            )
+            return
+
+        # Confirm deletion.
+        reply = QMessageBox.question(
+            self,
+            "Confirm Deletion",
+            f"Are you sure you want to delete "
+            f"{len(selected_indexes)} selected shortcut(s)?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        self.delete_selected_shortcuts(selected_indexes)
+
+    # --------------------------------------------------------
+    # DELETE SELECTED SHORTCUTS
+    # Removes multiple selected entries from launcher.json.
+    # --------------------------------------------------------
+    def delete_selected_shortcuts(self, selected_indexes):
+
+        try:
+            launcher_items = self.load_launcher_config()
+
+            # Remove entries from highest index to lowest.
+            # This prevents indexes from shifting during deletion.
+            for index in sorted(selected_indexes, reverse=True):
+
+                if 0 <= index < len(launcher_items):
+                    launcher_items.pop(index)
+
+            base_dir = get_app_dir()
+            config_path = base_dir / "config" / "launcher.json"
+
+            with open(config_path, "w", encoding="utf-8") as file:
+                json.dump(
+                    launcher_items,
+                    file,
+                    indent=4,
+                    ensure_ascii=False,
+                )
+
+            # Refresh launcher pages.
+            self.build_launcher_pages()
+
+            QMessageBox.information(
+                self,
+                "Shortcuts Deleted",
+                f"{len(selected_indexes)} shortcut(s) deleted successfully.",
+            )
+
+        except (OSError, json.JSONDecodeError) as error:
+
+            QMessageBox.critical(
+                self,
+                "Delete Failed",
+                f"Unable to delete shortcuts:\n{error}",
             )
 
     # --------------------------------------------------------
@@ -1051,8 +1165,7 @@ class QuickLauncher(QWidget):
             self,
             "Delete Shortcut",
             f"Are you sure you want to delete '{launcher['name']}'?",
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
 
@@ -1063,16 +1176,11 @@ class QuickLauncher(QWidget):
             # Load existing launcher configuration
             launcher_items = self.load_launcher_config()
 
-            # Remove the selected shortcut
-            launcher_items = [
-                item for item in launcher_items
-                if not (
-                    item.get("name") == launcher.get("name")
-                    and item.get("icon") == launcher.get("icon")
-                    and item.get("type") == launcher.get("type")
-                    and item.get("target") == launcher.get("target")
-                )
-            ]
+            # Find and remove only first matching entry
+            for index, item in enumerate(launcher_items):
+                if item == launcher:
+                    launcher_items.pop(index)
+                    break
 
             # Locate the launcher configuration file
             base_dir = get_app_dir()
@@ -1117,7 +1225,6 @@ class QuickLauncher(QWidget):
             return
 
         try:
-
             # Open website in the default browser
             if item_type == "website":
                 webbrowser.open(target)

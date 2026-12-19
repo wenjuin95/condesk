@@ -10,6 +10,7 @@ def get_app_dir():
 
     return Path(__file__).resolve().parents[2]
 
+
 def get_resource_dir():
     """
     Get the directory containing bundled application resources.

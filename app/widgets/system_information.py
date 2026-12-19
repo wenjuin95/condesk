@@ -1,60 +1,77 @@
-
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
+from app.services.system_info import SystemInfo
+
 # ============================================================
 # SYSTEM INFORMATION
-# Displays hardware temperatures, uptime and system details.
+# Displays hardware temperatures and system details.
 # ============================================================
 
-class SystemInformation(QWidget):
 
+class SystemInformation(QWidget):
     def __init__(self):
         super().__init__()
 
         self.setup_ui()
 
     def setup_ui(self):
-        main_layout = QHBoxLayout(self)
+        # Main vertical layout:
+        # Temperature card on top, system details below.
+        main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(16)
 
-        # ----------------------------------------------------
-        # LEFT CARD: TEMPERATURE & UPTIME
-        # ----------------------------------------------------
-        performance_card = self.create_card("Temperature & Uptime")
-        performance_layout = performance_card.layout()
-
-        self.cpu_temp_label = self.add_info(
-            performance_layout, "CPU Temperature", "-- °C"
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
         )
 
-        self.gpu_temp_label = self.add_info(
-            performance_layout, "GPU Temperature", "-- °C"
+        # ----------------------------------------------------
+        # TOP CARD: TEMPERATURE
+        # ----------------------------------------------------
+        performance_card = QFrame()
+        performance_card.setObjectName("Panel")
+
+        performance_layout = QVBoxLayout(performance_card)
+        performance_layout.setContentsMargins(20, 18, 20, 20)
+        performance_layout.setSpacing(12)
+
+        # CPU temperature meter
+        self.cpu_temp_bar, self.cpu_temp_label = self.add_temperature_meter(
+            performance_layout, "CPU Temperature"
         )
 
-        self.uptime_value_label = self.add_info(
-            performance_layout, "System Uptime", "--"
+        # GPU temperature meter
+        self.gpu_temp_bar, self.gpu_temp_label = self.add_temperature_meter(
+            performance_layout, "GPU Temperature"
         )
 
-        performance_layout.addStretch()
+        # ----------------------------------------------------
+        # BOTTOM CARD: SYSTEM DETAILS
+        # ----------------------------------------------------
+        system_card = QFrame()
+        system_card.setObjectName("Panel")
 
-        # ----------------------------------------------------
-        # RIGHT CARD: SYSTEM DETAILS
-        # ----------------------------------------------------
-        system_card = self.create_card("System Details")
-        system_layout = system_card.layout()
+        system_layout = QVBoxLayout(system_card)
+        system_layout.setContentsMargins(20, 18, 20, 20)
+        system_layout.setSpacing(12)
 
         info_grid = QGridLayout()
-        info_grid.setSpacing(16)
+        info_grid.setHorizontalSpacing(24)
+        info_grid.setVerticalSpacing(18)
 
-        from app.services.system_info import SystemInfo
+        # Give both columns equal space.
+        info_grid.setColumnStretch(0, 1)
+        info_grid.setColumnStretch(1, 1)
 
         system_info = SystemInfo()
         hardware = system_info.get_hardware_info()
@@ -73,77 +90,123 @@ class SystemInformation(QWidget):
 
             name_label = QLabel(name)
             name_label.setObjectName("InfoLabel")
+            name_label.setWordWrap(True)
 
             value_label = QLabel(value)
             value_label.setObjectName("InfoValue")
             value_label.setWordWrap(True)
+            value_label.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Minimum,
+            )
 
             item_layout.addWidget(name_label)
             item_layout.addWidget(value_label)
 
-            info_grid.addLayout(
-                item_layout,
-                index // 2,
-                index % 2
-            )
+            info_grid.addLayout(item_layout, index // 2, index % 2)
 
         system_layout.addLayout(info_grid)
         system_layout.addStretch()
 
-        # Add both cards
-        main_layout.addWidget(performance_card, 1)
-        main_layout.addWidget(system_card, 2)
+        # Add both cards vertically.
+        main_layout.addWidget(performance_card)
+        main_layout.addWidget(system_card, 1)
 
-    # --------------------------------------------------------
-    # CARD CREATOR
-    # --------------------------------------------------------
-    def create_card(self, title):
-        card = QFrame()
-        card.setObjectName("Panel")
+    def add_temperature_meter(self, layout, name):
+        """Create a horizontal temperature meter with a numeric value."""
 
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(20, 18, 20, 20)
-        layout.setSpacing(12)
+        container = QWidget()
+        meter_layout = QVBoxLayout(container)
+        meter_layout.setContentsMargins(0, 0, 0, 0)
+        meter_layout.setSpacing(7)
 
-        title_label = QLabel(title)
-        title_label.setObjectName("PanelTitle")
+        # Temperature name and value.
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
 
-        layout.addWidget(title_label)
-
-        return card
-
-    # --------------------------------------------------------
-    # INFORMATION ITEM CREATOR
-    # --------------------------------------------------------
-    def add_info(self, layout, name, value):
         name_label = QLabel(name)
         name_label.setObjectName("InfoLabel")
 
-        value_label = QLabel(value)
+        value_label = QLabel("-- °C")
         value_label.setObjectName("InfoValue")
 
-        layout.addWidget(name_label)
-        layout.addWidget(value_label)
+        header.addWidget(name_label)
+        header.addStretch()
+        header.addWidget(value_label)
 
-        return value_label
+        # Horizontal temperature bar.
+        temperature_bar = QProgressBar()
+        temperature_bar.setRange(0, 100)
+        temperature_bar.setValue(0)
+        temperature_bar.setTextVisible(False)
+        temperature_bar.setFixedHeight(9)
+
+        temperature_bar.setStyleSheet("""
+            QProgressBar {
+                background-color: #343746;
+                border: none;
+                border-radius: 4px;
+            }
+
+            QProgressBar::chunk {
+                background-color: #22c55e;
+                border-radius: 4px;
+            }
+        """)
+
+        meter_layout.addLayout(header)
+        meter_layout.addWidget(temperature_bar)
+
+        layout.addWidget(container)
+
+        return temperature_bar, value_label
+
+    def update_temperature_meter(self, bar, label, temperature):
+        """Update temperature value and bar colour."""
+
+        if temperature is None:
+            label.setText("N/A")
+            bar.setValue(0)
+            return
+
+        # Use 100°C as the full meter scale.
+        bar.setValue(max(0, min(100, round(temperature))))
+
+        label.setText(f"{temperature:.1f} °C")
+
+        # Change colour according to temperature.
+        if temperature < 60:
+            color = "#22c55e"  # Green
+        elif temperature < 75:
+            color = "#eab308"  # Yellow
+        elif temperature < 85:
+            color = "#f97316"  # Orange
+        else:
+            color = "#ef4444"  # Red
+
+        bar.setStyleSheet(f"""
+            QProgressBar {{
+                background-color: #343746;
+                border: none;
+                border-radius: 4px;
+            }}
+
+            QProgressBar::chunk {{
+                background-color: {color};
+                border-radius: 4px;
+            }}
+        """)
 
     # --------------------------------------------------------
     # UPDATE TEMPERATURES
     # --------------------------------------------------------
     def set_temperatures(self, temperatures):
-        cpu = temperatures["cpu"]
-        gpu = temperatures["gpu"]
+        """Update CPU and GPU temperature meters."""
 
-        self.cpu_temp_label.setText(
-            f"{cpu:.1f} °C" if cpu is not None else "-- °C"
+        self.update_temperature_meter(
+            self.cpu_temp_bar, self.cpu_temp_label, temperatures["cpu"]
         )
 
-        self.gpu_temp_label.setText(
-            f"{gpu:.1f} °C" if gpu is not None else "-- °C"
+        self.update_temperature_meter(
+            self.gpu_temp_bar, self.gpu_temp_label, temperatures["gpu"]
         )
-
-    # --------------------------------------------------------
-    # UPDATE SYSTEM UPTIME
-    # --------------------------------------------------------
-    def set_uptime(self, uptime):
-        self.uptime_value_label.setText(uptime)

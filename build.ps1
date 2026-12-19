@@ -1,11 +1,25 @@
-
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "run", "lint", "format", "test", "clean", "build", "rebuild", "exe", "open-dist")]
+    [ValidateSet("help", "venv", "run", "lint", "format", "test", "clean", "build", "rebuild", "exe", "open-dist")]
     [string]$Task = "help"
 )
 
 $AppName = "WindowsControlCenter"
+$VenvDir = ".venv"
+$VenvPython = Join-Path $PSScriptRoot "$VenvDir\Scripts\python.exe"
+
+function Resolve-Python {
+    if (Test-Path $VenvPython) {
+        return $VenvPython
+    }
+
+    $cmd = Get-Command python -ErrorAction SilentlyContinue
+    if ($cmd) {
+        return $cmd.Source
+    }
+
+    throw "Python was not found. Run '.\build.ps1 venv' or install Python 3."
+}
 
 function Invoke-Checked {
     param([scriptblock]$Command)
@@ -13,14 +27,64 @@ function Invoke-Checked {
     & $Command
 
     if ($LASTEXITCODE -ne 0) {
-        throw "Command failed."
+        throw "Command failed with exit code $LASTEXITCODE."
     }
+}
+
+function Invoke-VenvTool {
+    param(
+        [Parameter(Mandatory = $true)][string]$Tool,
+        [Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments
+    )
+
+    $toolPath = Join-Path $PSScriptRoot "$VenvDir\Scripts\$Tool.exe"
+    if (-not (Test-Path $toolPath)) {
+        throw "Tool '$Tool' not found in $VenvDir. Run '.\build.ps1 venv' first."
+    }
+
+    Invoke-Checked { & $toolPath @Arguments }
+}
+
+function Invoke-Clean {
+    # Close the application if it is still running
+    Get-Process $AppName -ErrorAction SilentlyContinue |
+        Stop-Process -Force
+
+    # Give Windows time to release executable file locks
+    Start-Sleep -Seconds 1
+
+    # Remove the build and dist directories
+    Remove-Item build, dist -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item "$AppName.spec" -Force -ErrorAction SilentlyContinue
+    Write-Host "Build files cleaned."
+}
+
+function Invoke-Build {
+    Invoke-VenvTool "pyinstaller" `
+        "--noconfirm" "--clean" "--onedir" "--windowed" `
+        "--name" $AppName `
+        "--add-data" "app/styles.qss;app" `
+        "main.py"
+
+    # Create the distribution configuration directory
+    New-Item -ItemType Directory -Path "dist\$AppName\config" -Force | Out-Null
+
+    # Copy only the portable example configuration
+    Copy-Item "config\launcher.example.json" "dist\$AppName\config\launcher.example.json" -Force
+
+    # Copy external assets
+    if (Test-Path "assets") {
+        Copy-Item "assets" "dist\$AppName\assets" -Recurse -Force
+    }
+
+    Write-Host "Build completed successfully!" -ForegroundColor Green
 }
 
 switch ($Task) {
     "help" {
         Write-Host @"
 Windows Control Center - Build Commands
+    .\build.ps1 venv      # Create .venv and install project/dev dependencies
     .\build.ps1 run       # Run the application
     .\build.ps1 lint      # Lint the code using ruff
     .\build.ps1 format    # Format the code using ruff
@@ -33,86 +97,61 @@ Windows Control Center - Build Commands
 "@
     }
 
+    "venv" {
+        $bootstrapPython = Resolve-Python
+
+        if (-not (Test-Path $VenvPython)) {
+            Write-Host "Creating virtual environment in $VenvDir..."
+            Invoke-Checked { & $bootstrapPython -m venv $VenvDir }
+        }
+
+        Write-Host "Upgrading pip..."
+        Invoke-Checked { & $VenvPython -m pip install --upgrade pip }
+
+        if (Test-Path "pyproject.toml") {
+            Write-Host "Installing project and dev dependencies from pyproject.toml..."
+            Invoke-Checked { & $VenvPython -m pip install -e ".[dev]" }
+        } elseif (Test-Path "requirements-dev.txt") {
+            Invoke-Checked { & $VenvPython -m pip install -r requirements.txt -r requirements-dev.txt }
+        } elseif (Test-Path "requirements.txt") {
+            Invoke-Checked { & $VenvPython -m pip install -r requirements.txt }
+        }
+
+        # Ensure build/lint/test tools are available if not already declared
+        Invoke-Checked { & $VenvPython -m pip install --upgrade ruff pytest pyinstaller }
+
+        Write-Host "Python environment ready at $VenvDir" -ForegroundColor Green
+    }
+
     "run" {
-        python main.py
+        $python = Resolve-Python
+        Invoke-Checked { & $python main.py }
     }
 
     "lint" {
-        Invoke-Checked { ruff check app/ }
+        Invoke-VenvTool "ruff" "check" "app/"
     }
 
     "format" {
-        Invoke-Checked { ruff format app/ }
+        Invoke-VenvTool "ruff" "format" "app/"
     }
 
     "test" {
-        Invoke-Checked { ruff check app/ }
-        Invoke-Checked { pytest }
+        Invoke-VenvTool "ruff" "check" "app/"
+        Invoke-VenvTool "pytest"
     }
 
     "clean" {
-        # Close the application if it is still running
-        Get-Process $AppName -ErrorAction SilentlyContinue |
-            Stop-Process -Force
-
-        # Give Windows time to release executable file locks
-        Start-Sleep -Seconds 1
-
-        # Remove the build and dist directories
-        Remove-Item build, dist -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item "$AppName.spec" -Force -ErrorAction SilentlyContinue
-        Write-Host "Build files cleaned."
+        Invoke-Clean
     }
 
     "build" {
-        Invoke-Checked {
-            pyinstaller --noconfirm --clean --onedir --windowed `
-                --name $AppName `
-                --add-data "app/styles.qss;app" `
-                main.py
-        }
-
-		# Create the distribution configuration directory
-		New-Item -ItemType Directory -Path "dist\$AppName\config" -Force | Out-Null
-
-		# Copy only the portable example configuration
-		Copy-Item "config\launcher.example.json" "dist\$AppName\config\launcher.example.json" -Force
-        Copy-Item assets "dist\$AppName\assets" -Recurse -Force
-
-        Write-Host "Build completed successfully!" -ForegroundColor Green
+        Invoke-Build
     }
 
     "rebuild" {
-        # Close running application
-        Get-Process $AppName -ErrorAction SilentlyContinue |
-            Stop-Process -Force
-
-        Start-Sleep -Seconds 1
-
-        # Clean previous build
-        Remove-Item build, dist -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item "$AppName.spec" -Force -ErrorAction SilentlyContinue
-
-        Write-Host "Previous build cleaned."
-
-        # Build new executable
-        Invoke-Checked {
-            pyinstaller --noconfirm --clean --onedir --windowed `
-                --name $AppName `
-                --add-data "app/styles.qss;app" `
-                main.py
-        }
-
-		# Create the distribution configuration directory
-		New-Item -ItemType Directory -Path "dist\$AppName\config" -Force | Out-Null
-
-		# Copy only the portable example configuration
-		Copy-Item "config\launcher.example.json" "dist\$AppName\config\launcher.example.json" -Force
-
-		# Copy external assets
-		Copy-Item assets "dist\$AppName\assets" -Recurse -Force
-        Copy-Item assets "dist\$AppName\assets" -Recurse -Force
-
+        Invoke-Clean
+        Invoke-Build
         Write-Host "Rebuild completed successfully!" -ForegroundColor Green
     }
 
@@ -128,6 +167,7 @@ Windows Control Center - Build Commands
         Write-Host @"
 Windows Control Center - Build Commands
 
+  .\build.ps1 venv
   .\build.ps1 run
   .\build.ps1 lint
   .\build.ps1 format

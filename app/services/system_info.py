@@ -30,44 +30,33 @@ class SystemInfo:
                     "-NoProfile",
                     "-NonInteractive",
                     "-Command",
-                    command
+                    command,
                 ],
                 capture_output=True,
                 text=True,
                 timeout=10,
-                check=True
+                check=True,
             )
 
             data = json.loads(result.stdout)
 
-            return {
-                "cpu": data.get("CPU"),
-                "gpu": data.get("GPU", [])
-            }
+            return {"cpu": data.get("CPU"), "gpu": data.get("GPU", [])}
 
-        except (
-            subprocess.SubprocessError,
-            json.JSONDecodeError,
-            OSError
-        ) as error:
+        except (subprocess.SubprocessError, json.JSONDecodeError, OSError) as error:
             print(f"System information error: {error}")
 
-            return {
-                "cpu": None,
-                "gpu": []
-            }
+            return {"cpu": None, "gpu": []}
 
     def get_system_details(self):
         """Retrieve Windows and memory information."""
 
         total_ram = psutil.virtual_memory().total
-        ram_gb = total_ram / (1024 ** 3)
+        ram_gb = total_ram / (1024**3)
 
         return {
             "ram": f"{ram_gb:.1f} GB",
             "windows": (
-                f"{platform.system()} {platform.release()} "
-                f"({platform.version()})"
+                f"{platform.system()} {platform.release()} ({platform.version()})"
             ),
-            "architecture": platform.machine()
+            "architecture": platform.machine(),
         }

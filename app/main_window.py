@@ -1,10 +1,6 @@
-import time
-
-import psutil
-from PySide6.QtCore import QSize, Qt, QThread, QTimer
+from PySide6.QtCore import QSize, Qt, QThread
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -18,7 +14,6 @@ from app.services.hardware_monitor import HardwareMonitorWorker
 from app.services.paths import get_app_dir, get_resource_dir
 from app.theme import COLORS
 from app.widgets.quick_launcher import QuickLauncher
-from app.widgets.quick_notes import QuickNotes
 from app.widgets.system_information import SystemInformation
 from app.widgets.system_monitor import SystemMonitor
 
@@ -26,6 +21,7 @@ from app.widgets.system_monitor import SystemMonitor
 # MAIN WINDOW
 # Main class responsible for the entire Control Center UI.
 # ============================================================
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -40,31 +36,19 @@ class MainWindow(QMainWindow):
         # Build the dashboard interface
         self.setup_ui()
 
-        # Initialize system uptime display
-        self.update_system_uptime()
-
-        # Timer to refresh uptime every 60 seconds
-        self.uptime_timer = QTimer(self)
-        self.uptime_timer.timeout.connect(self.update_system_uptime)
-        self.uptime_timer.start(60000)
-
         # Background hardware monitoring
         self.hardware_thread = QThread(self)
 
         self.hardware_worker = HardwareMonitorWorker()
         self.hardware_worker.moveToThread(self.hardware_thread)
 
-        self.hardware_thread.started.connect(
-            self.hardware_worker.start
-        )
+        self.hardware_thread.started.connect(self.hardware_worker.start)
 
         self.hardware_worker.temperatures_updated.connect(
             self.update_hardware_temperatures
         )
 
-        self.hardware_thread.finished.connect(
-            self.hardware_worker.deleteLater
-        )
+        self.hardware_thread.finished.connect(self.hardware_worker.deleteLater)
 
         self.hardware_thread.start()
 
@@ -83,7 +67,6 @@ class MainWindow(QMainWindow):
         1. Header
         2. System Monitoring
         3. System Information
-        4. Quick Notes
         5. Quick Launcher
         """
 
@@ -106,17 +89,8 @@ class MainWindow(QMainWindow):
 
         title_area.addWidget(title)
 
-        status = QLabel("●  System Online")
-        status.setObjectName("Status")
-
         header.addLayout(title_area)
         header.addStretch()
-
-        # System status
-        header.addWidget(
-            status,
-            alignment=Qt.AlignmentFlag.AlignVCenter
-        )
 
         # ----------------------------------------------------
         # CUSTOM WINDOW CONTROLS
@@ -126,9 +100,6 @@ class MainWindow(QMainWindow):
         # Custom Close Button
         base_dir = get_app_dir()
         close_icon_path = base_dir / "assets" / "icons" / "close.png"
-
-        # Load close icon
-        close_icon = QIcon(str(close_icon_path))
 
         self.close_button = QPushButton()
         self.close_button.setObjectName("CloseButton")
@@ -154,97 +125,46 @@ class MainWindow(QMainWindow):
         # Displays CPU, RAM, Disk and Network usage.
         # Values are placeholders for now.
         # ----------------------------------------------------
-        layout.addWidget(self.section_title("System Monitoring"))
-
         self.system_monitor = SystemMonitor()
         layout.addWidget(self.system_monitor)
 
         # ----------------------------------------------------
-        # SECTION 4: SYSTEM INFORMATION
-        # Displays CPU temperature, GPU temperature and uptime.
-        # Values are placeholders for now.
+        # SECTION 4: SYSTEM INFORMATION + QUICK LAUNCHER
+        # Left: System Information
+        # Right: Quick Launcher
         # ----------------------------------------------------
-        layout.addWidget(self.section_title("System Information"))
+        lower_layout = QHBoxLayout()
+        lower_layout.setSpacing(22)
 
         self.system_information = SystemInformation()
-        layout.addWidget(self.system_information)
-
-        # ----------------------------------------------------
-        # SECTION 5 & 6: QUICK NOTES AND QUICK LAUNCHER
-        # Creates a two-column layout for both panels.
-        # ----------------------------------------------------
-        content_grid = QGridLayout()
-        content_grid.setSpacing(16)
-
-        # ----------------------------------------------------
-        # SECTION 5: QUICK NOTES
-        # Provides a text area for personal notes.
-        # Saving notes will be implemented later.
-        # ----------------------------------------------------
-        self.quick_notes = QuickNotes()
-
-        # ----------------------------------------------------
-        # SECTION 6: QUICK LAUNCHER
-        # Displays shortcuts for websites and applications.
-        # Launch functionality will be implemented later.
-        # ----------------------------------------------------
         self.quick_launcher = QuickLauncher()
 
-        # Add both panels to the dashboard
-        content_grid.addWidget(self.quick_notes, 0, 0)
-        content_grid.addWidget(self.quick_launcher, 0, 1, alignment=Qt.AlignmentFlag.AlignTop)
+        lower_layout.addWidget(self.system_information, 1)
+        lower_layout.addWidget(self.quick_launcher, 1)
 
-        content_grid.setColumnStretch(0, 3)
-        content_grid.setColumnStretch(1, 2)
-
-        layout.addLayout(content_grid)
-
-        # ----------------------------------------------------
-        # SECTION 7: FINAL DASHBOARD SETUP
-        # Adds spacing at the bottom, attaches the dashboard
-        # to the scroll area and sets the main window content.
-        # ----------------------------------------------------
-        layout.addStretch()
+        layout.addLayout(lower_layout, 1)
 
         # Set dashboard directly as the main window's content
         self.setCentralWidget(dashboard)
 
-    def update_system_uptime(self):
-        """
-        Calculate and display how long Windows
-        has been running since its last boot.
-        """
-
-        uptime_seconds = int(time.time() - psutil.boot_time())
-
-        days, remainder = divmod(uptime_seconds, 86400)
-        hours, remainder = divmod(remainder, 3600)
-        minutes, _ = divmod(remainder, 60)
-
-        self.system_information.set_uptime(
-            f"{days}d {hours}h {minutes}m"
-        )
-
     def update_hardware_temperatures(self, temperatures):
-        """ Update the CPU and GPU temperature displays in the System Information card.
+        """Update the CPU and GPU temperature displays in the System Information card.
         Parameters:
         temperatures = Dictionary containing 'cpu' and 'gpu' temperature values.
         """
         self.system_information.set_temperatures(temperatures)
 
-
     def closeEvent(self, event):
         """
-        Ensure that any unsaved notes are saved before closing the application.
+        Safely stop background hardware monitoring before closing.
         """
 
-        # Save pending Quick Notes changes.
-        self.quick_notes.save_pending()
-
-        # Stop background hardware monitoring.
+        # Stop the hardware monitoring thread.
         if self.hardware_thread.isRunning():
             self.hardware_thread.quit()
-            self.hardware_thread.wait()
+
+            # Wait for the worker to finish its current operation.
+            self.hardware_thread.wait(4000)
 
         event.accept()
 
@@ -273,10 +193,7 @@ class MainWindow(QMainWindow):
 
             # Replace theme placeholders with actual colours
             for name, value in COLORS.items():
-                stylesheet = stylesheet.replace(
-                    f"{{{{{name}}}}}",
-                    value
-                )
+                stylesheet = stylesheet.replace(f"{{{{{name}}}}}", value)
 
             self.setStyleSheet(stylesheet)
 

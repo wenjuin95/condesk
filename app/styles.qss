@@ -103,25 +103,6 @@ QLabel#InfoValue {
     font-weight: 600;
 }
 
-
-/* ============================================================
-   QUICK NOTES
-   ============================================================ */
-
-QTextEdit {
-    background-color: {{input}};
-    border: 1px solid {{border_light}};
-    border-radius: 8px;
-    padding: 10px;
-    color: {{text}};
-    selection-background-color: {{primary_selection}};
-}
-
-QTextEdit:focus {
-    border: 1px solid {{primary}};
-}
-
-
 /* ============================================================
    LAUNCHER BUTTONS
    ============================================================ */
