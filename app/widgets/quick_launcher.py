@@ -1,4 +1,5 @@
 import json
+import platform
 import shutil
 import subprocess
 import webbrowser
@@ -42,6 +43,25 @@ from PySide6.QtWidgets import (
 from app.services.paths import get_app_dir
 from app.theme import COLORS
 
+
+# ============================================================
+# VALIDATE APPLICATION TARGET
+# Checks whether a launcher target is a valid file or command.
+# ============================================================
+def is_valid_app_target(target):
+    """Check whether an application path or command is valid."""
+
+    if Path(target).is_file() or shutil.which(target):
+        return True
+
+    # Preserve support for Windows executable commands.
+    if platform.system() == "Windows":
+        return (
+            len(Path(target).parts) == 1
+            and target.lower().endswith(".exe")
+        )
+
+    return False
 
 # ============================================================
 # ANIMATED LAUNCHER BUTTON
@@ -409,10 +429,7 @@ class QuickLauncher(QWidget):
 
         # Validate application path or command
         elif item_type == "app":
-            # Direct commands such as wt.exe are allowed
-            if not Path(target).is_file() and not (
-                len(Path(target).parts) == 1 and target.lower().endswith(".exe")
-            ):
+            if not is_valid_app_target(target):
                 print(f"Application path may be invalid for {name}: {target}")
                 return False
 
@@ -920,11 +937,7 @@ class QuickLauncher(QWidget):
                 return
 
         # Validate application target
-        elif (
-            item_type == "app"
-            and not Path(target).is_file()
-            and not (len(Path(target).parts) == 1 and target.lower().endswith(".exe"))
-        ):
+        elif item_type == "app" and not is_valid_app_target(target):
             QMessageBox.warning(
                 self,
                 "Invalid Application",

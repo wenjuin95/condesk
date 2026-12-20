@@ -100,7 +100,7 @@ class SystemInformation(QWidget):
             ("CPU Model", hardware["cpu"] or "Unavailable"),
             ("GPU Model", ", ".join(hardware["gpu"]) or "Unavailable"),
             ("RAM", details["ram"]),
-            ("Windows Version", details["windows"]),
+            ("Operating System", details["windows"]),
             ("Architecture", details["architecture"]),
         ]
 

@@ -1,30 +1,29 @@
-# ============================================================
-# ANIMATION SERVICE
-# Reusable animations for Condesk.
-# ============================================================
+import os
+import platform
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation
 from PySide6.QtWidgets import QWidget
 
 
 def fade_in(widget: QWidget, duration: int = 700):
-    """
-    Gradually fade a widget into view.
+    """Fade in a widget where window opacity is supported."""
 
-    Args:
-        widget: Widget to animate.
-        duration: Animation duration in milliseconds.
-    """
+    # WSLg does not reliably support window opacity animations.
+    is_wsl = (
+        bool(os.environ.get("WSL_DISTRO_NAME"))
+        or "microsoft" in platform.release().lower()
+    )
+
+    if is_wsl:
+        return None
 
     animation = QPropertyAnimation(widget, b"windowOpacity")
     animation.setDuration(duration)
     animation.setStartValue(0.0)
     animation.setEndValue(1.0)
     animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-
     animation.start()
 
-    # Keep a reference so Python does not destroy the animation.
     widget._fade_animation = animation
 
     return animation

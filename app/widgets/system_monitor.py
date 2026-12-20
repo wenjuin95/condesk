@@ -1,5 +1,6 @@
 import math
 import os
+import platform
 import time
 
 import psutil
@@ -282,7 +283,10 @@ class SystemMonitor(QWidget):
         self.memory_value.set_value(memory.percent)
 
         # Disk usage
-        drive = os.environ.get("SystemDrive", "C:") + "\\"
+        if platform.system() == "Windows":
+            drive = os.environ.get("SystemDrive", "C:") + "\\"
+        else:
+            drive = "/"
         disk = psutil.disk_usage(drive)
         self.disk_value.set_value(disk.percent)
 
