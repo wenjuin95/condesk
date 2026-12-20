@@ -7,7 +7,7 @@ from app.main_window import MainWindow
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("Windows Control Center")
+    app.setApplicationName("Condesk")
 
     window = MainWindow()
 

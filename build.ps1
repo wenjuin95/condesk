@@ -4,7 +4,7 @@ param(
     [string]$Task = "help"
 )
 
-$AppName = "WindowsControlCenter"
+$AppName = "Condesk"
 $VenvDir = ".venv"
 $VenvPython = Join-Path $PSScriptRoot "$VenvDir\Scripts\python.exe"
 
@@ -55,15 +55,18 @@ function Invoke-Clean {
 
     # Remove the build and dist directories
     Remove-Item build, dist -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item "$AppName.spec" -Force -ErrorAction SilentlyContinue
     Write-Host "Build files cleaned."
 }
 
 function Invoke-Build {
+    # Locate the stylesheet using the project root
+    $StylesheetPath = Join-Path $PSScriptRoot "app\styles.qss"
+
     Invoke-VenvTool "pyinstaller" `
         "--noconfirm" "--clean" "--onedir" "--windowed" `
+        "--specpath" "build" `
         "--name" $AppName `
-        "--add-data" "app/styles.qss;app" `
+        "--add-data" "$StylesheetPath;app" `
         "main.py"
 
     # Create the distribution configuration directory
@@ -83,7 +86,7 @@ function Invoke-Build {
 switch ($Task) {
     "help" {
         Write-Host @"
-Windows Control Center - Build Commands
+Condesk - Build Commands
     .\build.ps1 venv      # Create .venv and install project/dev dependencies
     .\build.ps1 run       # Run the application
     .\build.ps1 lint      # Lint the code using ruff
@@ -138,7 +141,15 @@ Windows Control Center - Build Commands
 
     "test" {
         Invoke-VenvTool "ruff" "check" "app/"
-        Invoke-VenvTool "pytest"
+
+        $TestFiles = Get-ChildItem -Path "tests" -Recurse -File -Include "test_*.py", "*_test.py" -ErrorAction SilentlyContinue
+
+        if ($TestFiles) {
+            Invoke-VenvTool "pytest"
+        }
+        else {
+            Write-Host "No automated tests found. Skipping pytest." -ForegroundColor Yellow
+        }
     }
 
     "clean" {
@@ -165,7 +176,7 @@ Windows Control Center - Build Commands
 
     default {
         Write-Host @"
-Windows Control Center - Build Commands
+Condesk - Build Commands
 
   .\build.ps1 venv
   .\build.ps1 run

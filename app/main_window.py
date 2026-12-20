@@ -30,7 +30,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         # Configure the application window
-        self.setWindowTitle("Windows Control Center")
+        self.setWindowTitle("Condesk")
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
 
         # Set a flexible minimum window size.
@@ -99,7 +99,7 @@ class MainWindow(QMainWindow):
 
         title_area = QVBoxLayout()
 
-        title = QLabel("Windows Control Center")
+        title = QLabel("Condesk")
         title.setObjectName("PageTitle")
 
         title_area.addWidget(title)

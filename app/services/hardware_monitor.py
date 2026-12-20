@@ -36,7 +36,7 @@ class HardwareMonitor:
 
         try:
             request = urllib.request.Request(
-                self.api_url, headers={"User-Agent": "WindowsControlCenter"}
+                self.api_url, headers={"User-Agent": "Condesk"}
             )
 
             with urllib.request.urlopen(request, timeout=3) as response:

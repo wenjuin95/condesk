@@ -254,7 +254,6 @@ class SystemMonitor(QWidget):
 
         card_layout.addWidget(name_label)
         card_layout.addWidget(gauge, 1, Qt.AlignmentFlag.AlignCenter)
-        card_layout.addWidget(gauge, 1, Qt.AlignmentFlag.AlignCenter)
 
         parent_layout.addWidget(card, 0, column)
 

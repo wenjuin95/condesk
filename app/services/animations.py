@@ -1,6 +1,6 @@
 # ============================================================
 # ANIMATION SERVICE
-# Reusable animations for Windows Control Center.
+# Reusable animations for Condesk.
 # ============================================================
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation
