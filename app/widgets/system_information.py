@@ -1,4 +1,5 @@
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -24,11 +25,25 @@ class SystemInformation(QWidget):
         self.setup_ui()
 
     def setup_ui(self):
+        # ----------------------------------------------------
+        # DETECT AVAILABLE SCREEN SPACE
+        # ----------------------------------------------------
+        screen = QApplication.primaryScreen()
+
+        screen_height = (
+            screen.availableGeometry().height() if screen is not None else 1080
+        )
+
+        compact_vertical = screen_height <= 300
+
+        print(f"Available screen height: {screen_height}")
+        print(f"Compact layout enabled: {compact_vertical}")
+
         # Main vertical layout:
         # Temperature card on top, system details below.
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(16)
+        main_layout.setSpacing(10 if compact_vertical else 16)
 
         self.setSizePolicy(
             QSizePolicy.Policy.Expanding,
@@ -42,17 +57,19 @@ class SystemInformation(QWidget):
         performance_card.setObjectName("Panel")
 
         performance_layout = QVBoxLayout(performance_card)
-        performance_layout.setContentsMargins(20, 18, 20, 20)
-        performance_layout.setSpacing(12)
+        performance_layout.setContentsMargins(
+            20, 12 if compact_vertical else 18, 20, 12 if compact_vertical else 20
+        )
+        performance_layout.setSpacing(8 if compact_vertical else 12)
 
         # CPU temperature meter
         self.cpu_temp_bar, self.cpu_temp_label = self.add_temperature_meter(
-            performance_layout, "CPU Temperature"
+            performance_layout, "CPU Temperature", compact_vertical
         )
 
         # GPU temperature meter
         self.gpu_temp_bar, self.gpu_temp_label = self.add_temperature_meter(
-            performance_layout, "GPU Temperature"
+            performance_layout, "GPU Temperature", compact_vertical
         )
 
         # ----------------------------------------------------
@@ -62,12 +79,14 @@ class SystemInformation(QWidget):
         system_card.setObjectName("Panel")
 
         system_layout = QVBoxLayout(system_card)
-        system_layout.setContentsMargins(20, 18, 20, 20)
-        system_layout.setSpacing(12)
+        system_layout.setContentsMargins(
+            20, 12 if compact_vertical else 18, 20, 12 if compact_vertical else 20
+        )
+        system_layout.setSpacing(8 if compact_vertical else 12)
 
         info_grid = QGridLayout()
         info_grid.setHorizontalSpacing(24)
-        info_grid.setVerticalSpacing(18)
+        info_grid.setVerticalSpacing(10 if compact_vertical else 18)
 
         # Give both columns equal space.
         info_grid.setColumnStretch(0, 1)
@@ -106,19 +125,18 @@ class SystemInformation(QWidget):
             info_grid.addLayout(item_layout, index // 2, index % 2)
 
         system_layout.addLayout(info_grid)
-        system_layout.addStretch()
 
         # Add both cards vertically.
         main_layout.addWidget(performance_card)
-        main_layout.addWidget(system_card, 1)
+        main_layout.addWidget(system_card)
 
-    def add_temperature_meter(self, layout, name):
+    def add_temperature_meter(self, layout, name, compact_vertical):
         """Create a horizontal temperature meter with a numeric value."""
 
         container = QWidget()
         meter_layout = QVBoxLayout(container)
         meter_layout.setContentsMargins(0, 0, 0, 0)
-        meter_layout.setSpacing(7)
+        meter_layout.setSpacing(5 if compact_vertical else 7)
 
         # Temperature name and value.
         header = QHBoxLayout()

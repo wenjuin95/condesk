@@ -1,6 +1,7 @@
 from PySide6.QtCore import QSize, Qt, QThread
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -31,7 +32,21 @@ class MainWindow(QMainWindow):
         # Configure the application window
         self.setWindowTitle("Windows Control Center")
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
-        self.setMinimumSize(900, 650)
+
+        # Set a flexible minimum window size.
+        self.setMinimumSize(760, 480)
+
+        # Determine the available screen space.
+        screen = self.screen() or QApplication.primaryScreen()
+
+        if screen:
+            available = screen.availableGeometry()
+
+            # Start at approximately 90% of the available screen.
+            window_width = min(1440, int(available.width() * 0.90))
+            window_height = min(900, int(available.height() * 0.90))
+
+            self.resize(window_width, window_height)
 
         # Build the dashboard interface
         self.setup_ui()
@@ -73,8 +88,8 @@ class MainWindow(QMainWindow):
         dashboard = QWidget()
         dashboard.setObjectName("Dashboard")
         layout = QVBoxLayout(dashboard)
-        layout.setContentsMargins(28, 24, 28, 28)
-        layout.setSpacing(22)
+        layout.setContentsMargins(20, 18, 20, 20)
+        layout.setSpacing(16)
 
         # ----------------------------------------------------
         # SECTION 2: HEADER
@@ -134,13 +149,13 @@ class MainWindow(QMainWindow):
         # Right: Quick Launcher
         # ----------------------------------------------------
         lower_layout = QHBoxLayout()
-        lower_layout.setSpacing(22)
+        lower_layout.setSpacing(16)
 
         self.system_information = SystemInformation()
         self.quick_launcher = QuickLauncher()
 
-        lower_layout.addWidget(self.system_information, 1)
-        lower_layout.addWidget(self.quick_launcher, 1)
+        lower_layout.addWidget(self.system_information, 0, Qt.AlignmentFlag.AlignTop)
+        lower_layout.addWidget(self.quick_launcher, 0, Qt.AlignmentFlag.AlignTop)
 
         layout.addLayout(lower_layout, 1)
 

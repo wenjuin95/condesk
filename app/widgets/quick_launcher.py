@@ -310,6 +310,7 @@ class LauncherItemWidget(QWidget):
 
         self.layout.addWidget(self.launcher_button)
 
+
 # ============================================================
 # QUICK LAUNCHER
 # Displays shortcuts for websites and applications.
@@ -430,14 +431,31 @@ class QuickLauncher(QWidget):
         QTimer.singleShot(0, self.refresh_grid_for_size)
 
     def refresh_grid_for_size(self):
-        """Rebuild pages only when the available height changes capacity."""
+        """Adjust launcher rows according to shortcut count and screen size."""
 
         if not hasattr(self, "page_stack"):
             return
 
-        # Each row needs approximately 105 pixels of height.
-        available_height = self.page_stack.height()
-        new_rows = max(1, available_height // 105)
+        launcher_items = self.load_launcher_config()
+
+        valid_items = [
+            launcher for launcher in launcher_items if self.validate_launcher(launcher)
+        ]
+
+        total_rows = max(
+            1,
+            (len(valid_items) + self.columns - 1) // self.columns,
+        )
+
+        # Allow more rows on taller windows, up to five.
+        available_height = self.window().height()
+
+        max_rows = max(
+            1,
+            min(5, (available_height - 400) // 105),
+        )
+
+        new_rows = min(total_rows, max_rows)
 
         if new_rows != self.rows_per_page:
             self.rows_per_page = new_rows
@@ -524,12 +542,6 @@ class QuickLauncher(QWidget):
 
         card_layout.addLayout(navigation_layout)
 
-        # Page indicator
-        self.page_indicator = QLabel(f"1 / {self.page_stack.count()}")
-
-        self.page_indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        card_layout.addWidget(self.page_indicator)
         self.update_navigation_buttons()
 
         main_layout.addWidget(card, 1)
@@ -639,8 +651,11 @@ class QuickLauncher(QWidget):
             self.page_stack.removeWidget(old_page)
             old_page.deleteLater()
 
-        # Five columns, with rows determined by available height.
+        # calculate how many shortcuts fit on each page
         items_per_page = self.columns * self.rows_per_page
+
+        # Set the page height according to the number of rows.
+        self.page_stack.setFixedHeight(self.rows_per_page * 110 + 20)
 
         page_count = max(
             1,
@@ -715,10 +730,6 @@ class QuickLauncher(QWidget):
         # Always start at the first page after rebuilding
         self.page_stack.setCurrentIndex(0)
 
-        # Update page indicator if it already exists
-        if hasattr(self, "page_indicator"):
-            self.page_indicator.setText(f"1 / {self.page_stack.count()}")
-
         # Update navigation button states if they exist
         if hasattr(self, "previous_button"):
             self.update_navigation_buttons()
@@ -754,7 +765,6 @@ class QuickLauncher(QWidget):
 
         if width <= 0:
             self.page_stack.setCurrentIndex(new_page)
-            self.page_indicator.setText(f"{new_page + 1} / {total_pages}")
             return
 
         # Determine slide direction
@@ -802,8 +812,6 @@ class QuickLauncher(QWidget):
         )
 
         self.page_animation.start()
-
-        self.page_indicator.setText(f"{new_page + 1} / {total_pages}")
 
     # --------------------------------------------------------
     # FINISH PAGE TRANSITION
@@ -1024,7 +1032,6 @@ class QuickLauncher(QWidget):
         icon_dir = base_dir / "assets" / "icons"
 
         for index, launcher in enumerate(launcher_items):
-
             name = launcher.get("name", "Unknown")
             icon_file = launcher.get("icon", "")
             target = launcher.get("target", "")
@@ -1040,8 +1047,7 @@ class QuickLauncher(QWidget):
 
             # Show additional shortcut information on hover.
             checkbox.setToolTip(
-                f"Type: {launcher.get('type', 'Unknown')}\n"
-                f"Target: {target}"
+                f"Type: {launcher.get('type', 'Unknown')}\nTarget: {target}"
             )
 
             list_layout.addWidget(checkbox)
@@ -1081,9 +1087,7 @@ class QuickLauncher(QWidget):
 
         # Collect selected original JSON indexes.
         selected_indexes = [
-            index
-            for index, checkbox in shortcut_checkboxes
-            if checkbox.isChecked()
+            index for index, checkbox in shortcut_checkboxes if checkbox.isChecked()
         ]
 
         if not selected_indexes:
@@ -1100,8 +1104,7 @@ class QuickLauncher(QWidget):
             "Confirm Deletion",
             f"Are you sure you want to delete "
             f"{len(selected_indexes)} selected shortcut(s)?",
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
 
@@ -1122,7 +1125,6 @@ class QuickLauncher(QWidget):
             # Remove entries from highest index to lowest.
             # This prevents indexes from shifting during deletion.
             for index in sorted(selected_indexes, reverse=True):
-
                 if 0 <= index < len(launcher_items):
                     launcher_items.pop(index)
 
@@ -1147,7 +1149,6 @@ class QuickLauncher(QWidget):
             )
 
         except (OSError, json.JSONDecodeError) as error:
-
             QMessageBox.critical(
                 self,
                 "Delete Failed",
