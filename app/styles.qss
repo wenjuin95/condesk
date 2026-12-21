@@ -172,9 +172,9 @@ QToolButton#LauncherNavButton:disabled {
    ============================================================ */
 
 QPushButton#CloseButton {
-    background-color: {{transparent}};
-    border: 1px solid {{transparent}};
-    border-radius: 8px;
+    background-color: #252a3a;
+    border: 1px solid #3b4255;
+    border-radius: 9px;
 }
 
 QPushButton#CloseButton:hover {
@@ -184,4 +184,55 @@ QPushButton#CloseButton:hover {
 
 QPushButton#CloseButton:pressed {
     background-color: {{danger_pressed}};
+}
+
+/* ============================================================
+   SYSTEM DETAILS BUTTON
+   ============================================================ */
+QPushButton#DetailsButton {
+    background-color: #252a3a;
+    color: #e5e7eb;
+    border: 1px solid #3b4255;
+    border-radius: 9px;
+    padding: 0px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
+QPushButton#DetailsButton:hover {
+    background-color: #30384d;
+    border: 1px solid #64748b;
+    color: #ffffff;
+}
+
+QPushButton#DetailsButton:pressed {
+    background-color: #1e293b;
+    border: 1px solid #60a5fa;
+}
+
+/* ============================================================
+   Media Control
+   ============================================================ */
+QPushButton#MediaControlButton {
+    background-color: transparent;
+    color: #e5e7eb;
+    border: none;
+    border-radius: 8px;
+}
+
+QPushButton#MediaControlButton:hover {
+    background-color: #30384d;
+}
+
+QPushButton#MediaControlButton:pressed {
+    background-color: #3b4255;
+}
+
+QLabel#MediaThumbnail {
+    background-color: #252a3a;
+    color: #94a3b8;
+    border: 1px solid #3b4255;
+    border-radius: 9px;
+    font-size: 28px;
 }

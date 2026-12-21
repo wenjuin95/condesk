@@ -1,3 +1,4 @@
+import qtawesome as qta
 from PySide6.QtCore import QSize, Qt, QThread
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
@@ -15,8 +16,12 @@ from app.services.hardware_monitor import HardwareMonitorWorker
 from app.services.paths import get_app_dir, get_resource_dir
 from app.theme import COLORS
 from app.widgets.quick_launcher import QuickLauncher
-from app.widgets.system_information import SystemInformation
+from app.widgets.system_information import (
+    SystemDetailsDialog,
+    SystemInformation,
+)
 from app.widgets.system_monitor import SystemMonitor
+from app.widgets.media_audio import MediaAudio
 
 # ============================================================
 # MAIN WINDOW
@@ -107,6 +112,18 @@ class MainWindow(QMainWindow):
         header.addLayout(title_area)
         header.addStretch()
 
+        # System Details Button
+        self.details_button = QPushButton("System Details")
+        self.details_button.setObjectName("DetailsButton")
+        self.details_button.setFixedHeight(36)
+        self.details_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.details_button.setIcon(qta.icon("fa5s.desktop", color="#e5e7eb"))
+        self.details_button.setIconSize(QSize(18, 18))
+        self.details_button.setToolTip("View hardware and system information")
+        self.details_button.clicked.connect(self.show_system_details)
+
+        header.addWidget(self.details_button)
+
         # ----------------------------------------------------
         # CUSTOM WINDOW CONTROLS
         # Minimize and Close buttons
@@ -151,11 +168,24 @@ class MainWindow(QMainWindow):
         lower_layout = QHBoxLayout()
         lower_layout.setSpacing(16)
 
+        left_layout = QVBoxLayout()
+        left_layout.setSpacing(16)
+
         self.system_information = SystemInformation()
+        self.media_audio = MediaAudio()
+
+        left_layout.addWidget(self.system_information)
+        left_layout.addWidget(self.media_audio)
+
+        self.system_details_dialog = SystemDetailsDialog(self)
         self.quick_launcher = QuickLauncher()
 
-        lower_layout.addWidget(self.system_information, 0, Qt.AlignmentFlag.AlignTop)
-        lower_layout.addWidget(self.quick_launcher, 0, Qt.AlignmentFlag.AlignTop)
+        lower_layout.addLayout(left_layout, 1)
+        lower_layout.addWidget(
+            self.quick_launcher,
+            1,
+            Qt.AlignmentFlag.AlignTop,
+        )
 
         layout.addLayout(lower_layout, 1)
 
@@ -214,3 +244,10 @@ class MainWindow(QMainWindow):
 
         except FileNotFoundError:
             print(f"Stylesheet not found: {stylesheet_path}")
+
+    def show_system_details(self):
+        """Open the system details dialog."""
+
+        self.system_details_dialog.show()
+        self.system_details_dialog.raise_()
+        self.system_details_dialog.activateWindow()
