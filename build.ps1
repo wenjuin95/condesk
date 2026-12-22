@@ -115,7 +115,7 @@ Condesk - Build Commands
             Write-Host "Installing project and dev dependencies from pyproject.toml..."
             Invoke-Checked { & $VenvPython -m pip install -e ".[dev]" }
         } elseif (Test-Path "requirements-dev.txt") {
-            Invoke-Checked { & $VenvPython -m pip install -r requirements.txt -r requirements-dev.txt }
+            Invoke-Checked { & $VenvPython -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-windows.txt }
         } elseif (Test-Path "requirements.txt") {
             Invoke-Checked { & $VenvPython -m pip install -r requirements.txt }
         }

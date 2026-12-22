@@ -1,5 +1,4 @@
 import qtawesome as qta
-
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QFrame,
@@ -158,9 +157,18 @@ class MediaAudio(QWidget):
         # ====================================================
         # ADD BOTH CARDS
         # ====================================================
+        media_card.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Maximum,
+        )
 
+        volume_card.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Maximum,
+        )
         main_layout.addWidget(volume_card)
         main_layout.addWidget(media_card)
+        main_layout.addStretch(1)
 
     def create_button(self, icon, tooltip):
         button = QPushButton()
@@ -220,16 +228,20 @@ class MediaAudio(QWidget):
             self.media_title.setText("Nothing playing")
             self.media_source.setText("No active media session")
 
-            self.play_pause_button.setIcon(
-                qta.icon("fa5s.play", color="#e5e7eb")
-            )
-            self.play_pause_button.setToolTip("Play")
+            self.previous_button.hide()
+            self.play_pause_button.hide()
+            self.next_button.hide()
+
             return
 
         self.media_title.setText(media["title"])
         self.media_source.setText(
             f'{media["artist"]} · {media["source"]}'
         )
+
+        self.previous_button.show()
+        self.play_pause_button.show()
+        self.next_button.show()
 
         if media["is_playing"]:
             self.play_pause_button.setIcon(

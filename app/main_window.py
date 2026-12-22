@@ -15,13 +15,13 @@ from app.services.animations import fade_in
 from app.services.hardware_monitor import HardwareMonitorWorker
 from app.services.paths import get_app_dir, get_resource_dir
 from app.theme import COLORS
+from app.widgets.media_audio import MediaAudio
 from app.widgets.quick_launcher import QuickLauncher
 from app.widgets.system_information import (
     SystemDetailsDialog,
     SystemInformation,
 )
 from app.widgets.system_monitor import SystemMonitor
-from app.widgets.media_audio import MediaAudio
 
 # ============================================================
 # MAIN WINDOW
