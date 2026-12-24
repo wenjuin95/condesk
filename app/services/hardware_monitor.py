@@ -194,14 +194,13 @@ class HardwareMonitor:
 
         return {"cpu": None, "gpu": None}
 
-
 class HardwareMonitorWorker(QObject):
     temperatures_updated = Signal(dict)
 
     def __init__(self):
         super().__init__()
-        self.monitor = HardwareMonitor()
         self.timer = None
+        self.monitor = HardwareMonitor()
 
     @Slot()
     def start(self):
@@ -211,8 +210,15 @@ class HardwareMonitorWorker(QObject):
         self.timer.timeout.connect(self.poll_temperatures)
         self.timer.start(5000)
 
-        # Get the first reading immediately.
         self.poll_temperatures()
+
+    @Slot()
+    def stop(self):
+        """Stop periodic hardware monitoring."""
+
+        if self.timer is not None:
+            self.timer.stop()
+            self.timer = None
 
     @Slot()
     def poll_temperatures(self):

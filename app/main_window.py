@@ -1,5 +1,5 @@
 import qtawesome as qta
-from PySide6.QtCore import QSize, Qt, QThread
+from PySide6.QtCore import QSize, Qt, QThread, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -30,6 +30,8 @@ from app.widgets.system_monitor import SystemMonitor
 
 
 class MainWindow(QMainWindow):
+
+    stop_hardware_monitor = Signal()
     def __init__(self):
         # Initialize the QMainWindow parent class
         super().__init__()
@@ -69,6 +71,11 @@ class MainWindow(QMainWindow):
         )
 
         self.hardware_thread.finished.connect(self.hardware_worker.deleteLater)
+
+        self.stop_hardware_monitor.connect(
+            self.hardware_worker.stop,
+            Qt.ConnectionType.QueuedConnection,
+        )
 
         self.hardware_thread.start()
 
@@ -199,19 +206,23 @@ class MainWindow(QMainWindow):
         """
         self.system_information.set_temperatures(temperatures)
 
-    def closeEvent(self, event):
-        """
-        Safely stop background hardware monitoring before closing.
-        """
 
-        # Stop the hardware monitoring thread.
+    def closeEvent(self, event):
+        print("[SHUTDOWN] Close event started.")
+
         if self.hardware_thread.isRunning():
+            print("[SHUTDOWN] Stopping hardware monitor...")
+            self.stop_hardware_monitor.emit()
             self.hardware_thread.quit()
 
-            # Wait for the worker to finish its current operation.
-            self.hardware_thread.wait(4000)
+            if not self.hardware_thread.wait(6000):
+                print("[SHUTDOWN] Hardware monitor did not stop.")
+            else:
+                print("[SHUTDOWN] Hardware monitor stopped.")
 
+        print("[SHUTDOWN] Accepting close event.")
         event.accept()
+
 
     def section_title(self, text):
         """

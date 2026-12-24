@@ -2,6 +2,3 @@
 
 # Windows audio control
 pycaw
-
-# Windows media session control
-winrt-Windows.Media.Control

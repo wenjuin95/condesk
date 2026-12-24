@@ -29,7 +29,8 @@ def main():
     # Open maximized
     window.showMaximized()
 
-    sys.exit(app.exec())
+    exit_code = app.exec()
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":
